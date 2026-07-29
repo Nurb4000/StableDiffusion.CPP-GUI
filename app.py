@@ -301,11 +301,12 @@ def download(filename):
     memory_file.seek(0)
 
     # Use attachment_filename for older Flask versions
+    # Use download_filename for Flask versions 2.0+
     return send_file(
         memory_file,
         mimetype='application/zip',
         as_attachment=True,
-        attachment_filename=f"{filename}.zip"
+        download_name=f"{filename}.zip"
     )
 
 if __name__ == '__main__':
