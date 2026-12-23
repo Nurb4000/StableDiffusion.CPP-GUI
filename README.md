@@ -7,8 +7,8 @@ It basically runs a unique canned command-line for each model, with the option f
 
 Current variables
 
-    Model Name - this will be the ones you have configured. It does NOT scan your folder and make guesses.
-    Lora Name - this will scan your folder on server start for your list. It defaults to none.
+    Model Name - shows special models configured in `app.py`, plus any generic/stock diffusion models auto-discovered from `models/GenericDiffusion/` (the filename, without extension, becomes the dropdown name). Drop a compatible model file in that folder and refresh the page to see it.
+    Lora Name - scans the `loras/` folder (on page load) for your list. It defaults to none.
     Width and Height - defaults  of 1024x768.
     Seed - defaults to random.
     Steps - defaults to 10 
@@ -23,12 +23,13 @@ It currently exposes the IP to all of your network. You can change that if neede
 
 To run:
 
-    Copy the SD.CPP command line binary to the root folder of the project, which can be downloaded or easily built from their instructions if they dont have a binary for you. The project is at https://github.com/leejet/stable-diffusion.cpp/tree/master
-    Place any models and vae's you want in the model folder
-    Place any loras you want to use in the lora folder. 
-    Configure your models 'defaults'. Look at the section "model configs" for a few sample configurations. If you add another, it will magically appear in the choice list on a server restart.  Check the SD.CPP CLI documentation for the exhaustive list of possible parameters. 
-    start the server like any other python app :     "python app.py"
-    Note - If you have an older version of flask, there is a section to edit to accommodate versions lower then 2.0 so edit that as needed too.  
+    Copy the SD.CPP command line binary to the root folder of the project (e.g. `bin/sd-cli`), which can be downloaded or easily built from their instructions if they dont have a binary for you. The project is at https://github.com/leejet/stable-diffusion.cpp/tree/master
+    Place any generic/stock diffusion models you want in `models/GenericDiffusion/`. These are auto-discovered and share the standard CLI options (dpm++2m + karras), so you don't need to hard-code them.
+    Place any special-model files (and their vae/llm/etc.) in `models/` as referenced by their config.
+    Place any loras you want to use in the `loras/` folder.
+    Configure special/non-generic models in `app.py` under `MODEL_CONFIGS` (see `z Image Turbo` for an example). Generic models do not need an entry. Check the SD.CPP CLI documentation for the exhaustive list of possible parameters.
+    Start the server like any other python app :     "python app.py"
+    Note - If you have an older version of flask, there is a section to edit to accommodate versions lower then 2.0 so edit that as needed too.
 
 And an obligatory screenshot
 
