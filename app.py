@@ -37,6 +37,22 @@ MODEL_CONFIGS = {
             "-p", "{prompt}",
             "-s", "{seed}"
         ]
+    },
+    "Qwen Image": {
+        "command": "./bin/sd-cli",
+        "args": [
+            "--diffusion-model", "./models/Qwen_Image-Q6_K.gguf",
+            "--llm", "./models/Qwen2.5-VL-7B-Instruct-Q8_0.gguf",
+            "--vae", "./models/qwen_image_vae.safetensors",
+            "-H", "{height}",
+            "-W", "{width}",
+            "--sampling-method", "euler",
+            "--flow-shift", "3",
+            "--steps", "{steps}",
+            "--cfg-scale", "2.5",
+            "-p", "{prompt}",
+            "-s", "{seed}"
+        ]
     }
 }
 
