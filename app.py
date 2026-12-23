@@ -12,11 +12,14 @@ import shutil
 app = Flask(__name__)
 
 REFIMAGES_DIR = './refimages'
+GENERIC_MODELS_DIR = './models/GenericDiffusion'
 
 os.makedirs('output', exist_ok=True)
 os.makedirs(REFIMAGES_DIR, exist_ok=True)
+os.makedirs(GENERIC_MODELS_DIR, exist_ok=True)
 
-# Configuration - easily add or modify models here
+# Configuration for non-generic/special models.
+# Generic/stock diffusion models are discovered automatically from GENERIC_MODELS_DIR.
 MODEL_CONFIGS = {
     "z Image Turbo": {
         "command": "./bin/sd-cli",
@@ -34,34 +37,56 @@ MODEL_CONFIGS = {
             "-p", "{prompt}",
             "-s", "{seed}"
         ]
-    },
-    "RealVisXL_V5": {
-        "command": "./bin/sd-cli",
-        "args": [
-            "-m", "./models/RealVisXL_V5.0_fp32.safetensors",
-            "-p", "{prompt}",
-            "-H", "{height}",
-            "-W", "{width}",
-            "--sampling-method", "dpm++2m",
-            "--scheduler", "karras",
-            "--steps", "{steps}",
-            "-s", "{seed}"
-        ]
-    },
-    "4GB Improved": {
-        "command": "./bin/sd-cli",
-        "args": [
-            "-m", "./models/sdxl4GB2GBImprovedFP8_fp8FullCheckpoint.safetensors",
-            "-p", "{prompt}",
-            "-H", "{height}",
-            "-W", "{width}",
-            "--sampling-method", "dpm++2m",
-            "--scheduler", "karras",
-            "--steps", "{steps}",
-            "-s", "{seed}"
-        ]
     }
 }
+
+
+def get_generic_model_configs():
+    """Scan GENERIC_MODELS_DIR for stock diffusion models and build standard configs."""
+    configs = {}
+    allowed_exts = {'.safetensors', '.ckpt', '.gguf', '.pth', '.bin'}
+    try:
+        if os.path.exists(GENERIC_MODELS_DIR) and os.path.isdir(GENERIC_MODELS_DIR):
+            for f in sorted(os.listdir(GENERIC_MODELS_DIR)):
+                if f.startswith('.'):
+                    continue
+                full_path = os.path.join(GENERIC_MODELS_DIR, f)
+                if not os.path.isfile(full_path):
+                    continue
+                ext = os.path.splitext(f)[1].lower()
+                if ext not in allowed_exts:
+                    continue
+                name = os.path.splitext(f)[0]
+                # Avoid clobbering explicitly configured special models
+                if name in configs or name in MODEL_CONFIGS:
+                    base = name
+                    i = 2
+                    while name in configs or name in MODEL_CONFIGS:
+                        name = f"{base} ({i})"
+                        i += 1
+                configs[name] = {
+                    "command": "./bin/sd-cli",
+                    "args": [
+                        "-m", full_path,
+                        "-p", "{prompt}",
+                        "-H", "{height}",
+                        "-W", "{width}",
+                        "--sampling-method", "dpm++2m",
+                        "--scheduler", "karras",
+                        "--steps", "{steps}",
+                        "-s", "{seed}"
+                    ]
+                }
+    except Exception as e:
+        print(f"Error scanning generic models directory: {e}")
+    return configs
+
+
+def get_all_models():
+    """Return special models plus auto-discovered generic models."""
+    models = dict(MODEL_CONFIGS)
+    models.update(get_generic_model_configs())
+    return models
 
 def get_loras():
     lora_dir = "./loras"
@@ -123,7 +148,7 @@ def clean_ref_images():
 @app.route('/')
 def index():
     return render_template('index.html',
-                          models=list(MODEL_CONFIGS.keys()),
+                          models=list(get_all_models().keys()),
                           loras=get_loras())
 
 @app.route('/upload-ref', methods=['POST'])
@@ -156,12 +181,12 @@ def generate():
     seed = data.get('seed')
     use_random_seed = data.get('useRandomSeed', True)
     filename = data.get('filename', '')
-    model = data.get('model', list(MODEL_CONFIGS.keys())[0])
+    model = data.get('model', '')
     lora_file = data.get('lora', '')
     use_ref_image = data.get('useRefImage', False)
     ref_image = data.get('refImage', '')
     ref_strength = data.get('refStrength', 0.5)
-    
+
     # Generate random seed if needed
     if use_random_seed or not seed:
         seed = random.randint(0, 2**32 - 1)
@@ -170,20 +195,25 @@ def generate():
             seed = int(seed)
         except ValueError:
             return jsonify({'error': 'Seed must be an integer'}), 400
-    
+
     # Generate filename if needed
     if not filename:
         filename = generate_filename(seed)
     base_filename = os.path.join('output', filename)
-    
+
     # Create output directory if it doesn't exist
     os.makedirs('output', exist_ok=True)
-    
-    # Get model config
-    if model not in MODEL_CONFIGS:
+
+    # Get model config (special + auto-discovered generic models)
+    all_models = get_all_models()
+    if not model:
+        if not all_models:
+            return jsonify({'error': 'No models available'}), 400
+        model = next(iter(all_models.keys()))
+    if model not in all_models:
         return jsonify({'error': 'Invalid model selected'}), 400
-    
-    config = MODEL_CONFIGS[model]
+
+    config = all_models[model]
     command = [config['command']]
     
     # Add lora model directory if lora file is selected
